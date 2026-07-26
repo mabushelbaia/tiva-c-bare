@@ -20,10 +20,15 @@ e.g. `GPIOF->DATA`).
 ```
 
 ## Prerequisites
-
 ```sh
-sudo pacman -S arm-none-eabi-gcc arm-none-eabi-newlib lm4flash   # CachyOS/Arch
+sudo apt install gcc-arm-none-eabi binutils-arm-none-eabi lm4flash   # Debian/Ubuntu
 ```
+```sh
+   brew install arm-none-eabi-gcc lm4tools   # macOS
+```
+```sh
+yay -S arm-none-eabi-gcc arm-none-eabi-newlib  lm4flash # Arch Linux
+``
 
 ## Build & flash
 
