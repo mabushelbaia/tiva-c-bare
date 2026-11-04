@@ -3,10 +3,19 @@
 
 TARGET := blinky
 
-CC      := arm-none-eabi-gcc
-OBJCOPY := arm-none-eabi-objcopy
-SIZE    := arm-none-eabi-size
+# --- Toolchain ---------------------------------------------------------------
+# Override with `make TOOLCHAIN_DIR=/path/to/bin` (trailing bin/ dir, no slash).
+# If unset, prefer the newest Arm GNU Toolchain installed by
+# `brew install --cask gcc-arm-embedded` (it is not added to PATH), otherwise
+# use whatever arm-none-eabi-gcc is on PATH.
+TOOLCHAIN_DIR ?= $(lastword $(sort $(wildcard /Applications/ArmGNUToolchain/*/arm-none-eabi/bin)))
+CROSS := $(if $(TOOLCHAIN_DIR),$(TOOLCHAIN_DIR)/)arm-none-eabi-
 
+CC      := $(CROSS)gcc
+OBJCOPY := $(CROSS)objcopy
+SIZE    := $(CROSS)size
+
+# --- Sources / outputs -------------------------------------------------------
 # device/startup_TM4C123.c – CMSIS-style startup (vector table + reset handler)
 # device/system_TM4C123.c – SystemInit / SystemCoreClock (PLL, FPU)
 SOURCES := src/main.c \
@@ -24,6 +33,7 @@ AXF := $(BIN_DIR)/$(TARGET).axf
 BIN := $(BIN_DIR)/$(TARGET).bin
 MAP := $(BIN_DIR)/$(TARGET).map
 
+# --- Flags -------------------------------------------------------------------
 MCU_FLAGS := -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 DEFINES   := -DTM4C123GH6PM
 
@@ -32,10 +42,24 @@ CFLAGS  := $(MCU_FLAGS) -std=gnu11 -Wall -Wextra -Werror \
            -Isrc \
            -isystem device -isystem device/cmsis_core \
            $(DEFINES) -Og -g
-LDFLAGS := $(MCU_FLAGS) -nostartfiles -specs=nosys.specs -T linker.ld \
+LDFLAGS := $(MCU_FLAGS) -nostartfiles -T linker.ld \
            -Wl,--gc-sections -Wl,-Map=$(MAP)
 
-.PHONY: all flash size format format-check clean
+# C library: toolchains that bundle newlib (Arm GNU Toolchain, Debian/Arch
+# packages) ship nosys.specs; link newlib-nano with stubbed syscalls. Homebrew's
+# arm-none-eabi-gcc formula has no C library, so fall back to a freestanding
+# build (compiler-provided headers, libgcc only) — fine until you call libc.
+ifeq ($(shell $(CC) -print-file-name=nosys.specs 2>/dev/null),nosys.specs)
+LIBC    := none (freestanding)
+CFLAGS  += -ffreestanding
+LDFLAGS += -nostdlib -lgcc
+else
+LIBC    := newlib-nano
+LDFLAGS += -specs=nano.specs -specs=nosys.specs
+endif
+
+# --- Targets -----------------------------------------------------------------
+.PHONY: all flash size info format format-check hooks clean
 
 all: $(BIN)
 
@@ -61,11 +85,20 @@ endif
 size: $(AXF)
 	@$(SIZE) $(AXF)
 
+info:
+	@echo "compiler: $(shell command -v $(CC) || echo '$(CC) (not found)')"
+	@echo "version:  $(shell $(CC) -dumpversion 2>/dev/null)"
+	@echo "libc:     $(LIBC)"
+
 format:
 	@clang-format -i $(shell find src -name '*.c' -o -name '*.h')
 
 format-check:
 	@clang-format --dry-run --Werror $(shell find src -name '*.c' -o -name '*.h')
+
+hooks:
+	@git config core.hooksPath tools/githooks
+	@echo "git hooks enabled (tools/githooks)"
 
 clean:
 	@rm -rf $(BUILD)

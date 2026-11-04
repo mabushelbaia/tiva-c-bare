@@ -56,4 +56,10 @@ SECTIONS
         . = ALIGN(4);
         _ebss = .;
     } > SRAM
+
+    /* Heap starts after .bss and grows up toward the stack. newlib's _sbrk
+     * (malloc) looks for `end`; nothing uses it unless libc is linked. */
+    . = ALIGN(8);
+    PROVIDE(end = .);
+    PROVIDE(_end = .);
 }
