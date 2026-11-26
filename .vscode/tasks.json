@@ -1,0 +1,20 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build",
+            "type": "shell",
+            "command": "make",
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": ["$gcc"]
+        },
+        {
+            // OpenOCD's flash algorithm times out on the ICDI probe, so flash
+            // with lm4flash before debugging instead of letting gdb `load`.
+            "label": "flash",
+            "type": "shell",
+            "command": "make flash",
+            "problemMatcher": ["$gcc"]
+        }
+    ]
+}

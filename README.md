@@ -67,7 +67,7 @@ register-level code, but any libc call fails to link.
 Connect the Launchpad's **DEBUG** USB port (power switch set to DEBUG), then:
 
 ```sh
-make          # -> build/bin/blinky.{axf,bin,map}
+make          # -> build/bin/firmware.{axf,bin,map}
 make flash    # build + flash with lm4flash
 make size     # section sizes
 make info     # show toolchain + libc in use

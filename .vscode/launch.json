@@ -1,0 +1,30 @@
+{
+    // Needs the Cortex-Debug extension (marus25.cortex-debug) and OpenOCD.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug (OpenOCD)",
+            "type": "cortex-debug",
+            "request": "launch",
+            "servertype": "openocd",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/bin/firmware.axf",
+            "configFiles": ["board/ti_ek-tm4c123gxl.cfg"],
+            "device": "TM4C123GH6PM",
+            "runToEntryPoint": "main",
+            "preLaunchTask": "flash",
+            // Already flashed by the preLaunchTask; just reset and halt.
+            "overrideLaunchCommands": ["monitor reset halt"]
+        },
+        {
+            "name": "Attach (OpenOCD)",
+            "type": "cortex-debug",
+            "request": "attach",
+            "servertype": "openocd",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/bin/firmware.axf",
+            "configFiles": ["board/ti_ek-tm4c123gxl.cfg"],
+            "device": "TM4C123GH6PM"
+        }
+    ]
+}

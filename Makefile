@@ -1,7 +1,7 @@
 # Bare-metal firmware for TM4C123GH6PM (EK-TM4C123GXL)
-# Toolchain: arm-none-eabi-gcc, flash with lm4flash
+# Toolchain: arm-none-eabi-gcc, flash with lm4flash, debug with OpenOCD + gdb
 
-TARGET := blinky
+TARGET := firmware
 
 # --- Toolchain ---------------------------------------------------------------
 # Override with `make TOOLCHAIN_DIR=/path/to/bin` (trailing bin/ dir, no slash).
@@ -14,11 +14,20 @@ CROSS := $(if $(TOOLCHAIN_DIR),$(TOOLCHAIN_DIR)/)arm-none-eabi-
 CC      := $(CROSS)gcc
 OBJCOPY := $(CROSS)objcopy
 SIZE    := $(CROSS)size
+GDB     := $(CROSS)gdb
+
+# --- Debug -------------------------------------------------------------------
+# The Launchpad's on-board Stellaris ICDI probe. OpenOCD serves gdb on :3333;
+# lmicdi (from lm4tools) also works: `make gdb-server GDB_SERVER=lmicdi`, which
+# serves on :7777, and `make debug GDB_PORT=7777`.
+GDB_SERVER ?= openocd
+GDB_PORT   ?= 3333
+OPENOCD_CFG := board/ti_ek-tm4c123gxl.cfg
 
 # --- Sources / outputs -------------------------------------------------------
 # device/startup_TM4C123.c – CMSIS-style startup (vector table + reset handler)
 # device/system_TM4C123.c – SystemInit / SystemCoreClock (PLL, FPU)
-SOURCES := src/main.c \
+SOURCES := $(wildcard src/*.c) \
            device/startup_TM4C123.c \
            device/system_TM4C123.c
 
@@ -59,7 +68,7 @@ LDFLAGS += -specs=nano.specs -specs=nosys.specs
 endif
 
 # --- Targets -----------------------------------------------------------------
-.PHONY: all flash size info format format-check hooks clean
+.PHONY: all flash gdb-server debug size info format format-check hooks clean
 
 all: $(BIN)
 
@@ -81,6 +90,24 @@ ifeq ($(OS),Windows_NT)
 else
 	lm4flash $(BIN)
 endif
+
+# Start the gdb server and leave it running; run `make debug` in another shell.
+gdb-server:
+ifeq ($(GDB_SERVER),lmicdi)
+	lmicdi
+else
+	openocd -f $(OPENOCD_CFG)
+endif
+
+# Connect gdb, flash the .axf, and stop at main.
+debug: $(AXF)
+	$(GDB) $(AXF) \
+		-ex 'target extended-remote :$(GDB_PORT)' \
+		-ex 'monitor reset halt' \
+		-ex 'load' \
+		-ex 'monitor reset halt' \
+		-ex 'break main' \
+		-ex 'continue'
 
 size: $(AXF)
 	@$(SIZE) $(AXF)
