@@ -17,11 +17,9 @@ SIZE    := $(CROSS)size
 GDB     := $(CROSS)gdb
 
 # --- Debug -------------------------------------------------------------------
-# The Launchpad's on-board Stellaris ICDI probe. OpenOCD serves gdb on :3333;
-# lmicdi (from lm4tools) also works: `make gdb-server GDB_SERVER=lmicdi`, which
-# serves on :7777, and `make debug GDB_PORT=7777`.
+# The Launchpad's on-board Stellaris ICDI probe. `make gdb-server` runs OpenOCD
+# on :3333, or lmicdi (from lm4tools) on :7777 with GDB_SERVER=lmicdi.
 GDB_SERVER ?= openocd
-GDB_PORT   ?= 3333
 OPENOCD_CFG := board/ti_ek-tm4c123gxl.cfg
 
 # --- Sources / outputs -------------------------------------------------------
@@ -91,7 +89,7 @@ else
 	lm4flash $(BIN)
 endif
 
-# Start the gdb server and leave it running; run `make debug` in another shell.
+# Start a standalone gdb server (e.g. to attach from another tool).
 gdb-server:
 ifeq ($(GDB_SERVER),lmicdi)
 	lmicdi
@@ -99,12 +97,12 @@ else
 	openocd -f $(OPENOCD_CFG)
 endif
 
-# Connect gdb, flash the .axf, and stop at main.
-debug: $(AXF)
+# Flash with lm4flash, then debug and stop at main. OpenOCD's flash algorithm
+# times out on the ICDI probe, so gdb doesn't `load`; it spawns OpenOCD over a
+# pipe (no separate gdb-server needed), and OpenOCD exits with gdb.
+debug: flash
 	$(GDB) $(AXF) \
-		-ex 'target extended-remote :$(GDB_PORT)' \
-		-ex 'monitor reset halt' \
-		-ex 'load' \
+		-ex 'target extended-remote | openocd -c "gdb_port pipe" -f $(OPENOCD_CFG)' \
 		-ex 'monitor reset halt' \
 		-ex 'break main' \
 		-ex 'continue'
